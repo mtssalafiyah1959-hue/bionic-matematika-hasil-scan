@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hasil Scan - Sistem Pendaftaran</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+body { min-height: 100vh; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; }
+.container { max-width: 1100px; margin: 0 auto; background: #fff; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); overflow: hidden; }
+.header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; padding: 25px; text-align: center; }
+.header h1 { font-size: 24px; margin-bottom: 5px; }
+.nav-bar { background: #f5f5f5; padding: 12px 20px; display: flex; justify-content: space-between; border-bottom: 2px solid #e0e0e0; }
+.btn-back { background: #fff; color: #667eea; border: 2px solid #667eea; padding: 8px 16px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 13px; }
+.content { padding: 30px; }
+.scan-result-dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.scan-result-stat { background: #fff; border-radius: 12px; padding: 15px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-left: 4px solid #667eea; }
+.scan-result-stat .srs-num { font-size: 24px; font-weight: 800; color: #333; }
+.scan-result-stat .srs-lbl { font-size: 12px; color: #777; margin-top: 4px; }
+.scan-result-stat.scanned { border-left-color: #4caf50; } .scan-result-stat.scanned .srs-num { color: #4caf50; }
+.scan-result-stat.rated { border-left-color: #ffc107; } .scan-result-stat.rated .srs-num { color: #ff9800; }
+.scan-result-stat.unrated { border-left-color: #ff5722; } .scan-result-stat.unrated .srs-num { color: #e64a19; }
+.scan-result-toolbar { background: #f8f9ff; border-radius: 12px; padding: 15px; margin-bottom: 20px; border: 2px solid #e0e7ff; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.scan-result-toolbar .filter-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.scan-result-toolbar label { font-size: 13px; font-weight: 600; color: #444; }
+.scan-result-toolbar select, .scan-result-toolbar input[type="text"] { padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 13px; background: #fff; }
+.btn-rate { background: #4caf50; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600; }
+.btn-rate.secondary { background: #2196f3; }
+.scan-result-list { display: flex; flex-direction: column; gap: 12px; }
+.scan-result-card { background: #fff; border-radius: 12px; padding: 16px; border-left: 4px solid #4caf50; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: grid; grid-template-columns: 40px 1.5fr 1fr 1fr 100px; gap: 15px; align-items: center; transition: all 0.2s; }
+.scan-result-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,0.1); transform: translateX(2px); }
+.scan-result-card.no-rating { border-left-color: #ff5722; background: linear-gradient(135deg, #fff8f5 0%, #fff 100%); }
+.scan-result-card .sr-num { background: #4caf50; color: #fff; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
+.scan-result-card.no-rating .sr-num { background: #ff5722; }
+.scan-result-info { min-width: 0; }
+.scan-result-name { font-weight: 700; color: #333; font-size: 15px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scan-result-meta { color: #666; font-size: 11px; display: flex; flex-wrap: wrap; gap: 8px; }
+.scan-result-time { display: flex; flex-direction: column; gap: 4px; }
+.scan-result-time .sr-time { font-family: 'Courier New', monospace; font-weight: 600; color: #667eea; font-size: 13px; }
+.scan-result-time .sr-date { font-size: 11px; color: #999; }
+.scan-result-time .sr-teacher { font-size: 11px; color: #ff9800; font-weight: 600; margin-top: 2px; }
+.scan-result-stars { display: flex; flex-direction: column; gap: 4px; }
+.scan-result-stars .sr-stars { font-size: 22px; letter-spacing: 2px; color: #ffc107; }
+.scan-result-stars .sr-stars .empty { color: #ddd; }
+.scan-result-stars .sr-star-label { font-size: 10px; color: #999; text-align: center; }
+.scan-result-badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 700; text-align: center; }
+.badge-rated { background: #e8f5e9; color: #2e7d32; }
+.badge-unrated { background: #fff3e0; color: #e65100; }
+.scan-result-empty { text-align: center; color: #999; padding: 40px; font-size: 14px; }
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 1000; }
+.modal-overlay.show { display: flex; }
+.modal-box { background: #fff; border-radius: 20px; padding: 40px; max-width: 500px; width: 90%; text-align: center; animation: popIn 0.4s; }
+@keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.modal-icon { width: 80px; height: 80px; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 45px; }
+.modal-icon.success { background: linear-gradient(135deg, #4caf50, #81c784); color: #fff; }
+.modal-icon.warning { background: linear-gradient(135deg, #ff9800, #ffb74d); color: #fff; }
+.modal-title { font-size: 22px; font-weight: 700; color: #333; margin-bottom: 10px; }
+.modal-message { color: #666; font-size: 14px; margin-bottom: 20px; line-height: 1.5; }
+.btn-modal { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; border: none; padding: 12px 30px; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; width: 100%; }
+@media (max-width: 900px) { .scan-result-card { grid-template-columns: 40px 1fr; } .scan-result-time, .scan-result-stars, .scan-result-badge { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="header"><h1>📊 Panel Hasil Scan</h1><p>Data scan + bintang yang sudah diberikan</p></div>
+    <div class="nav-bar"><a href="index.html" class="btn-back">← Kembali ke Dashboard</a></div>
+    <div class="content">
+        <div class="scan-result-dashboard">
+            <div class="scan-result-stat scanned"><div class="srs-num" id="srsTotalScanned">0</div><div class="srs-lbl">📷 Total Di-Scan</div></div>
+            <div class="scan-result-stat rated"><div class="srs-num" id="srsWithStars">0</div><div class="srs-lbl">⭐ Sudah Diberi Bintang</div></div>
+            <div class="scan-result-stat unrated"><div class="srs-num" id="srsNoStars">0</div><div class="srs-lbl">⚠️ Belum Diberi Bintang</div></div>
+            <div class="scan-result-stat"><div class="srs-num" id="srsAvgStars">0.0</div><div class="srs-lbl">⭐ Rata-rata Bintang</div></div>
+        </div>
+        <div class="scan-result-toolbar">
+            <div class="filter-group"><label>🔍 Cari:</label><input type="text" id="resultsSearch" placeholder="Nama / Kode..." oninput="renderScanResults()"></div>
+            <div class="filter-group"><label>📋 Filter:</label>
+                <select id="resultsFilter" onchange="renderScanResults()">
+                    <option value="all">Semua yang Di-Scan</option>
+                    <option value="with-stars">⭐ Sudah Diberi Bintang</option>
+                    <option value="no-stars">⚠️ Belum Diberi Bintang</option>
+                    <option value="5star">⭐⭐⭐⭐⭐ 5 Bintang</option>
+                    <option value="4star">⭐⭐⭐⭐ 4 Bintang</option>
+                </select>
+            </div>
+            <div class="filter-group"><label>🔀 Urut:</label>
+                <select id="resultsSort" onchange="renderScanResults()">
+                    <option value="scan-desc">Scan Terbaru</option>
+                    <option value="scan-asc">Scan Terlama</option>
+                    <option value="name">Nama (A-Z)</option>
+                    <option value="star-desc">Bintang Tertinggi</option>
+                </select>
+            </div>
+            <button type="button" class="btn-rate secondary" onclick="exportScanResultsExcel()">📊 Export Excel</button>
+        </div>
+        <div class="scan-result-list" id="scanResultList"><div class="scan-result-empty">Belum ada data scan</div></div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay"><div class="modal-box"><div class="modal-icon" id="modalIcon">✓</div><h2 class="modal-title" id="modalTitle">Berhasil!</h2><p class="modal-message" id="modalMessage"></p><button class="btn-modal" onclick="closeModal()">OK</button></div></div>
+
+<script>
+const firebaseConfig = { apiKey: "AIzaSyD4qQipnPLTiD7OUAjku6d4ePNLLczs7QY", authDomain: "bionic-matematika.firebaseapp.com", databaseURL: "https://bionic-matematika-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "bionic-matematika", storageBucket: "bionic-matematika.firebasestorage.app", messagingSenderId: "124511908982", appId: "1:124511908982:web:6f3a3d0de3d24865b21b57", measurementId: "G-722VW7CVWD" };
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let registeredList = [];
+let scanHistoryData = [];
+
+db.ref('registeredUsers').on('value', (snap) => {
+    const data = snap.val() || {};
+    registeredList = Object.values(data).map(p => ({ ...p, rating: typeof p.rating === 'number' ? p.rating : 0 }));
+    renderScanResults();
+});
+db.ref('scanHistory').on('value', (snap) => {
+    const data = snap.val() || {};
+    scanHistoryData = Object.values(data);
+    renderScanResults();
+});
+
+function fileTimestamp() { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}${String(d.getSeconds()).padStart(2,'0')}`; }
+function getLastScan(kodeAkses) { return scanHistoryData.find(s => s.code === kodeAkses && s.status === 'success') || null; }
+function renderStars(rating) { let html = ''; for (let i = 1; i <= 5; i++) { html += i <= rating ? '★' : '<span class="empty">★</span>'; } return html; }
+
+function renderScanResults() {
+    const listDiv = document.getElementById('scanResultList');
+    const search = (document.getElementById('resultsSearch')?.value || '').toLowerCase();
+    const filter = document.getElementById('resultsFilter')?.value || 'all';
+    const sort = document.getElementById('resultsSort')?.value || 'scan-desc';
+    const scannedParticipants = registeredList.filter(p => getLastScan(p.kodeAkses));
+    const totalScanned = scannedParticipants.length;
+    const withStars = scannedParticipants.filter(p => p.rating > 0);
+    const noStars = scannedParticipants.filter(p => p.rating === 0);
+    const avgStars = totalScanned > 0 ? (scannedParticipants.reduce((s, p) => s + (p.rating || 0), 0) / totalScanned).toFixed(1) : '0.0';
+    document.getElementById('srsTotalScanned').textContent = totalScanned;
+    document.getElementById('srsWithStars').textContent = withStars.length;
+    document.getElementById('srsNoStars').textContent = noStars.length;
+    document.getElementById('srsAvgStars').textContent = avgStars;
+    if (totalScanned === 0) { listDiv.innerHTML = '<div class="scan-result-empty">Belum ada peserta yang di-scan</div>'; return; }
+    let filtered = scannedParticipants.filter(p => {
+        const matchSearch = p.nama.toLowerCase().includes(search) || p.kodeAkses.toLowerCase().includes(search);
+        if (!matchSearch) return false;
+        switch (filter) {
+            case 'with-stars': return p.rating > 0;
+            case 'no-stars': return p.rating === 0;
+            case '5star': return p.rating === 5;
+            case '4star': return p.rating === 4;
+            default: return true;
+        }
+    });
+    filtered.sort((a, b) => {
+        const sa = getLastScan(a.kodeAkses); const sb = getLastScan(b.kodeAkses);
+        switch (sort) {
+            case 'scan-desc': return new Date(sb.date + ' ' + sb.time) - new Date(sa.date + ' ' + sa.time);
+            case 'scan-asc': return new Date(sa.date + ' ' + sa.time) - new Date(sb.date + ' ' + sb.time);
+            case 'name': return a.nama.localeCompare(b.nama);
+            case 'star-desc': return (b.rating || 0) - (a.rating || 0);
+            default: return 0;
+        }
+    });
+    if (filtered.length === 0) { listDiv.innerHTML = '<div class="scan-result-empty">Tidak ada peserta yang cocok</div>'; return; }
+    listDiv.innerHTML = filtered.map((p, idx) => {
+        const lastScan = getLastScan(p.kodeAkses);
+        const parts = String(lastScan.time).split('.');
+        const timeStr = `${parts[0] || '-'}.${parts[1] || '000'}`;
+        const isRated = p.rating > 0;
+        const cardClass = isRated ? 'scan-result-card' : 'scan-result-card no-rating';
+        const starsHtml = isRated ? `<div class="sr-stars">${renderStars(p.rating)}</div><div class="sr-star-label">${p.rating} / 5</div>` : `<div class="sr-stars"><span class="empty">★★★★★</span></div><div class="sr-star-label">Belum dinilai</div>`;
+        const badgeHtml = isRated ? '<span class="scan-result-badge badge-rated">✅ Dinilai</span>' : '<span class="scan-result-badge badge-unrated">⚠️ Belum Dinilai</span>';
+        return `<div class="${cardClass}">
+            <div class="sr-num">${idx + 1}</div>
+            <div class="scan-result-info"><div class="scan-result-name">${p.nama}</div><div class="scan-result-meta"><span>🏫 ${p.sekolah}</span><span>🎯 ${p.cabangLomba}</span><span>🔑 ${p.kodeAkses}</span></div></div>
+            <div class="scan-result-time"><div class="sr-time">🕐 ${timeStr}</div><div class="sr-date">📅 ${lastScan.date}</div><div class="sr-teacher">👨‍🏫 ${lastScan.guruNama || '-'}</div></div>
+            <div class="scan-result-stars">${starsHtml}</div>
+            <div style="text-align: center;">${badgeHtml}</div>
+        </div>`;
+    }).join('');
+}
+
+function exportScanResultsExcel() {
+    const search = (document.getElementById('resultsSearch')?.value || '').toLowerCase();
+    const filter = document.getElementById('resultsFilter')?.value || 'all';
+    const scannedParticipants = registeredList.filter(p => getLastScan(p.kodeAkses));
+    let filtered = scannedParticipants.filter(p => {
+        const matchSearch = p.nama.toLowerCase().includes(search) || p.kodeAkses.toLowerCase().includes(search);
+        if (!matchSearch) return false;
+        switch (filter) {
+            case 'with-stars': return p.rating > 0; case 'no-stars': return p.rating === 0;
+            case '5star': return p.rating === 5; case '4star': return p.rating === 4;
+            default: return true;
+        }
+    });
+    if (filtered.length === 0) { showModal('warning', '⚠️ Tidak Ada Data', 'Tidak ada data untuk diekspor.', '-'); return; }
+    const aoa = [['No','Nama','Sekolah','Cabang Lomba','Kode Akses','Alamat','Waktu Scan','Tanggal Scan','Guru yang Scan','Bintang','Status']];
+    filtered.forEach((p, i) => {
+        const lastScan = getLastScan(p.kodeAkses);
+        const parts = lastScan ? String(lastScan.time).split('.') : [];
+        const status = p.rating > 0 ? `Dinilai (${p.rating}⭐)` : 'Belum Dinilai';
+        aoa.push([i + 1, p.nama, p.sekolah, p.cabangLomba, p.kodeAkses, p.alamat, parts[0] || '', lastScan ? lastScan.date : '', lastScan?.guruNama || '', p.rating || 0, status]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Hasil Scan');
+    XLSX.writeFile(wb, `Hasil_Scan_${fileTimestamp()}.xlsx`);
+    showModal('success', '📊 Excel Didownload!', `${filtered.length} data berhasil diekspor.`, '-');
+}
+
+function showModal(type, title, message) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalMessage').innerHTML = message;
+    const icon = document.getElementById('modalIcon');
+    icon.className = 'modal-icon ' + type;
+    if (type === 'success') icon.textContent = '✓';
+    else if (type === 'warning') icon.textContent = '⚠';
+    document.getElementById('modalOverlay').classList.add('show');
+}
+function closeModal() { document.getElementById('modalOverlay').classList.remove('show'); }
+</script>
+</body>
+</html>
