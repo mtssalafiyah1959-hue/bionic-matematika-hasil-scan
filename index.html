@@ -3,62 +3,109 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hasil Scan & Penilaian</title>
+    <title>Hasil Scan</title>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
         body { min-height: 100vh; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; display: flex; justify-content: center; }
-        .main-container { background: #fff; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); max-width: 900px; width: 100%; overflow: hidden; }
+        .main-container { background: #fff; border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); max-width: 1000px; width: 100%; overflow: hidden; }
         .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; padding: 25px; text-align: center; }
-        .content { padding: 20px; }
-        .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 20px; }
-        .stat-card { background: #f8f9ff; border-radius: 12px; padding: 15px; text-align: center; border-left: 4px solid #667eea; }
-        .stat-num { font-size: 24px; font-weight: 800; color: #333; }
-        .stat-lbl { font-size: 12px; color: #666; margin-top: 4px; }
-        .toolbar { background: #f8f9ff; border-radius: 12px; padding: 15px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-        .toolbar input, .toolbar select { padding: 8px 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 13px; }
-        .btn-export { background: #2196f3; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; margin-left: auto; }
-        .list-container { display: flex; flex-direction: column; gap: 12px; }
-        .participant-card { background: #fff; border-radius: 12px; padding: 15px; border-left: 4px solid #4caf50; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; align-items: center; }
-        .participant-card.unrated { border-left-color: #ff5722; background: #fff8f5; }
-        .p-name { font-weight: 700; color: #333; font-size: 15px; }
-        .p-meta { color: #666; font-size: 12px; margin-top: 4px; }
-        .stars { font-size: 24px; color: #ffc107; letter-spacing: 2px; cursor: pointer; }
-        .stars .empty { color: #ddd; }
-        .nilai-box { display: flex; gap: 8px; align-items: center; }
-        .nilai-input { width: 70px; padding: 8px; border: 2px solid #e0e0e0; border-radius: 8px; text-align: center; font-weight: bold; }
-        .btn-save { background: #4caf50; color: #fff; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; }
-        .scan-info { font-size: 12px; color: #666; text-align: right; }
-        .scan-info .time { font-family: monospace; font-weight: bold; color: #667eea; font-size: 14px; }
-        @media (max-width: 768px) { .participant-card { grid-template-columns: 1fr; } .scan-info { text-align: left; } }
+        .header h1 { font-size: 24px; margin-bottom: 5px; }
+        .header p { font-size: 13px; opacity: 0.9; }
+        .content { padding: 25px; }
+
+        /* Dashboard Stats */
+        .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 25px; }
+        .stat-card { background: #fff; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.06); border-left: 4px solid #667eea; transition: transform 0.2s; }
+        .stat-card:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(0,0,0,0.1); }
+        .stat-card.total { border-left-color: #4caf50; }
+        .stat-card.total .stat-num { color: #4caf50; }
+        .stat-num { font-size: 32px; font-weight: 800; color: #333; line-height: 1; }
+        .stat-lbl { font-size: 12px; color: #777; margin-top: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+
+        /* Toolbar */
+        .toolbar { background: #f8f9ff; border-radius: 12px; padding: 15px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border: 2px solid #e0e7ff; }
+        .toolbar input { flex: 1; min-width: 200px; padding: 10px 14px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; background: #fff; outline: none; transition: border-color 0.2s; }
+        .toolbar input:focus { border-color: #667eea; }
+        .btn-export { background: linear-gradient(135deg, #2196f3, #1976d2); color: #fff; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px; transition: all 0.2s; white-space: nowrap; }
+        .btn-export:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(33,150,243,0.4); }
+
+        /* List Container */
+        .list-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 15px; }
+        
+        /* Participant Card */
+        .participant-card { background: #fff; border-radius: 14px; padding: 20px; border-left: 5px solid #4caf50; box-shadow: 0 2px 10px rgba(0,0,0,0.06); transition: all 0.25s; display: flex; flex-direction: column; gap: 14px; }
+        .participant-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+
+        /* Card Header */
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+        .p-info { flex: 1; min-width: 0; }
+        .p-name { font-weight: 700; color: #333; font-size: 17px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .p-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: #666; }
+        .p-meta-item { display: inline-flex; align-items: center; gap: 3px; background: #f0f4ff; padding: 3px 10px; border-radius: 10px; }
+        .p-code { background: #667eea; color: #fff; padding: 4px 12px; border-radius: 12px; font-family: 'Courier New', monospace; font-weight: bold; font-size: 12px; white-space: nowrap; }
+
+        /* Scan Info */
+        .scan-info { background: #f8f9ff; border-radius: 10px; padding: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border: 1px solid #e0e7ff; }
+        .scan-info-item { display: flex; flex-direction: column; gap: 3px; }
+        .scan-info-label { color: #999; font-size: 10px; text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px; }
+        .scan-info-value { color: #333; font-weight: 600; font-size: 13px; }
+        .scan-info-value.time { font-family: 'Courier New', monospace; color: #667eea; font-size: 15px; }
+
+        /* Success Badge */
+        .success-badge { display: inline-flex; align-items: center; gap: 4px; background: #e8f5e9; color: #2e7d32; padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: 700; margin-top: 8px; }
+
+        /* Empty State */
+        .empty-state { text-align: center; color: #999; padding: 60px 20px; grid-column: 1 / -1; }
+        .empty-state-icon { font-size: 56px; margin-bottom: 15px; opacity: 0.5; }
+        .empty-state-text { font-size: 15px; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .list-container { grid-template-columns: 1fr; }
+            .content { padding: 15px; }
+            .toolbar { flex-direction: column; align-items: stretch; }
+            .toolbar input { min-width: 100%; }
+            .btn-export { width: 100%; }
+            .header h1 { font-size: 20px; }
+            .dashboard { grid-template-columns: 1fr; }
+        }
+
+        /* Toast Notification */
+        .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px); background: #333; color: #fff; padding: 12px 24px; border-radius: 30px; font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.3); z-index: 9999; transition: transform 0.3s ease-out; opacity: 0; }
+        .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+        .toast.success { background: linear-gradient(135deg, #4caf50, #388e3c); }
+        .toast.error { background: linear-gradient(135deg, #f44336, #c62828); }
     </style>
 </head>
 <body>
     <div class="main-container">
-        <div class="header"><h1>⭐ Hasil Scan & Penilaian</h1><p>Beri bintang dan nilai untuk peserta yang sudah di-scan</p></div>
+        <div class="header">
+            <h1>📊 Hasil Scan Peserta</h1>
+            <p>Daftar peserta yang telah berhasil di-scan</p>
+        </div>
         <div class="content">
             <div class="dashboard">
-                <div class="stat-card"><div class="stat-num" id="dTotal">0</div><div class="stat-lbl">Total Di-Scan</div></div>
-                <div class="stat-card"><div class="stat-num" id="dRated">0</div><div class="stat-lbl">Sudah Dinilai</div></div>
-                <div class="stat-card"><div class="stat-num" id="dUnrated">0</div><div class="stat-lbl">Belum Dinilai</div></div>
-                <div class="stat-card"><div class="stat-num" id="dAvg">0.0</div><div class="stat-lbl">Rata-rata Bintang</div></div>
+                <div class="stat-card total">
+                    <div class="stat-num" id="dTotal">0</div>
+                    <div class="stat-lbl">📷 Total Peserta Di-Scan</div>
+                </div>
             </div>
             <div class="toolbar">
-                <input type="text" id="search" placeholder="🔍 Cari nama/kode..." oninput="renderList()">
-                <select id="filter" onchange="renderList()">
-                    <option value="all">Semua</option>
-                    <option value="unrated">⚠️ Belum Dinilai</option>
-                    <option value="rated">✅ Sudah Dinilai</option>
-                </select>
+                <input type="text" id="search" placeholder="🔍 Cari nama, kode, atau sekolah peserta..." oninput="renderList()">
                 <button class="btn-export" onclick="exportExcel()">📊 Export Excel</button>
             </div>
             <div class="list-container" id="listContainer">
-                <div style="text-align:center; color:#999; padding:30px;">Memuat data...</div>
+                <div class="empty-state">
+                    <div class="empty-state-icon">⏳</div>
+                    <div class="empty-state-text">Memuat data...</div>
+                </div>
             </div>
         </div>
     </div>
+    <div class="toast" id="toast"></div>
 
     <script>
         const firebaseConfig = {
@@ -79,7 +126,10 @@
 
         db.ref('registeredUsers').on('value', snap => {
             const data = snap.val() || {};
-            participants = Object.keys(data).map(key => ({ ...data[key], kodeAkses: data[key].kodeAkses || key }));
+            participants = Object.keys(data).map(key => ({
+                ...data[key],
+                kodeAkses: data[key].kodeAkses || key
+            }));
             renderList();
         });
 
@@ -90,111 +140,104 @@
         });
 
         function getLastScan(kode) {
-            return scanHistory.filter(s => s.code === kode && s.status === 'success').sort((a,b) => new Date(b.date + ' ' + b.time) - new Date(a.date + ' ' + a.time))[0] || null;
+            return scanHistory
+                .filter(s => s.code === kode && s.status === 'success')
+                .sort((a, b) => new Date(b.date + ' ' + b.time) - new Date(a.date + ' ' + a.time))[0] || null;
+        }
+
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.classList.remove('show'), 2500);
         }
 
         function renderList() {
             const search = document.getElementById('search').value.toLowerCase();
-            const filter = document.getElementById('filter').value;
             const container = document.getElementById('listContainer');
-            
-            const scanned = participants.filter(p => getLastScan(p.kodeAkses));
-            
-            // Dashboard stats
-            const rated = scanned.filter(p => p.rating > 0 || p.nilai !== null);
-            document.getElementById('dTotal').textContent = scanned.length;
-            document.getElementById('dRated').textContent = rated.length;
-            document.getElementById('dUnrated').textContent = scanned.length - rated.length;
-            const avg = scanned.length > 0 ? (scanned.reduce((sum, p) => sum + (p.rating || 0), 0) / scanned.length).toFixed(1) : '0.0';
-            document.getElementById('dAvg').textContent = avg;
 
+            const scanned = participants.filter(p => getLastScan(p.kodeAkses));
+
+            // Update dashboard
+            document.getElementById('dTotal').textContent = scanned.length;
+
+            // Filter by search
             let filtered = scanned.filter(p => {
-                const match = p.nama.toLowerCase().includes(search) || p.kodeAkses.toLowerCase().includes(search);
-                if (!match) return false;
-                const isRated = p.rating > 0 || p.nilai !== null;
-                if (filter === 'unrated' && isRated) return false;
-                if (filter === 'rated' && !isRated) return false;
-                return true;
+                const match = p.nama.toLowerCase().includes(search) || 
+                              p.kodeAkses.toLowerCase().includes(search) || 
+                              (p.sekolah || '').toLowerCase().includes(search) ||
+                              (p.cabangLomba || '').toLowerCase().includes(search);
+                return match;
             });
 
             if (filtered.length === 0) {
-                container.innerHTML = '<div style="text-align:center; color:#999; padding:30px;">Tidak ada data yang cocok</div>';
+                container.innerHTML = `<div class="empty-state">
+                    <div class="empty-state-icon">🔍</div>
+                    <div class="empty-state-text">${scanned.length === 0 ? 'Belum ada peserta yang di-scan' : 'Tidak ada peserta yang cocok dengan pencarian'}</div>
+                </div>`;
                 return;
             }
 
             container.innerHTML = filtered.map(p => {
                 const scan = getLastScan(p.kodeAkses);
-                const isRated = p.rating > 0 || p.nilai !== null;
-                let starsHtml = '';
-                for (let i = 1; i <= 5; i++) {
-                    starsHtml += `<span class="${i <= (p.rating || 0) ? '' : 'empty'}" onclick="setRating('${p.kodeAkses}', ${i})">★</span>`;
-                }
-                
-                return `<div class="participant-card ${isRated ? '' : 'unrated'}">
-                    <div>
-                        <div class="p-name">${p.nama}</div>
-                        <div class="p-meta">🏫 ${p.sekolah} | 🔑 ${p.kodeAkses}</div>
-                        ${!isRated ? '<span style="font-size:11px; background:#ff5722; color:#fff; padding:2px 8px; border-radius:10px; margin-top:5px; display:inline-block;">BELUM DINILAI</span>' : ''}
-                    </div>
-                    <div style="text-align:center;">
-                        <div class="stars">${starsHtml}</div>
-                        <div style="font-size:12px; color:#666; margin-top:4px;">${p.rating > 0 ? p.rating + ' / 5' : 'Klik untuk beri bintang'}</div>
-                    </div>
-                    <div>
-                        <div class="nilai-box">
-                            <input type="number" class="nilai-input" id="nilai-${p.kodeAkses}" value="${p.nilai !== null ? p.nilai : ''}" placeholder="0-100" min="0" max="100">
-                            <button class="btn-save" onclick="saveNilai('${p.kodeAkses}')">💾 Simpan</button>
+                const scanTime = scan ? scan.time : '-';
+                const scanDate = scan ? scan.date : 'Belum di-scan';
+
+                return `<div class="participant-card">
+                    <div class="card-header">
+                        <div class="p-info">
+                            <div class="p-name" title="${p.nama}">${p.nama}</div>
+                            <div class="p-meta">
+                                <span class="p-meta-item">🏫 ${p.sekolah || '-'}</span>
+                                <span class="p-meta-item">🎯 ${p.cabangLomba || '-'}</span>
+                            </div>
+                            <div class="success-badge">✅ Berhasil Di-Scan</div>
                         </div>
-                        <div class="scan-info" style="margin-top:10px;">
-                            <div class="time">🕐 ${scan ? scan.time : '-'}</div>
-                            <div>📅 ${scan ? scan.date : 'Belum di-scan'}</div>
-                        </div
+                        <div class="p-code" title="${p.kodeAkses}">${p.kodeAkses}</div>
+                    </div>
+
+                    <div class="scan-info">
+                        <div class="scan-info-item">
+                            <div class="scan-info-label">🕐 Waktu Scan</div>
+                            <div class="scan-info-value time">${scanTime}</div>
+                        </div>
+                        <div class="scan-info-item">
+                            <div class="scan-info-label">📅 Tanggal</div>
+                            <div class="scan-info-value">${scanDate}</div>
+                        </div>
                     </div>
                 </div>`;
             }).join('');
         }
 
-        function setRating(kode, rating) {
-            const p = participants.find(x => x.kodeAkses === kode);
-            if (p) {
-                p.rating = (p.rating === rating) ? 0 : rating; // Toggle off if clicked same
-                db.ref('registeredUsers/' + kode).update({ rating: p.rating });
-            }
-        }
-
-        function saveNilai(kode) {
-            const input = document.getElementById('nilai-' + kode);
-            const val = input.value.trim();
-            const p = participants.find(x => x.kodeAkses === kode);
-            if (p) {
-                if (val === '') {
-                    p.nilai = null;
-                } else {
-                    const num = parseFloat(val);
-                    if (isNaN(num) || num < 0 || num > 100) return alert('Nilai harus 0 - 100');
-                    p.nilai = num;
-                }
-                db.ref('registeredUsers/' + kode).update({ nilai: p.nilai });
-                alert('Nilai berhasil disimpan!');
-            }
-        }
-
         function exportExcel() {
             const scanned = participants.filter(p => getLastScan(p.kodeAkses));
-            if (scanned.length === 0) return alert('Belum ada data');
+            if (scanned.length === 0) return showToast('⚠️ Belum ada data untuk diekspor', 'error');
+
             const data = scanned.map((p, i) => {
                 const scan = getLastScan(p.kodeAkses);
                 return {
-                    No: i + 1, Nama: p.nama, Sekolah: p.sekolah, Kode: p.kodeAkses,
-                    'Waktu Scan': scan ? scan.time : '-', 'Tanggal': scan ? scan.date : '-',
-                    'Bintang': p.rating || 0, 'Nilai': p.nilai !== null ? p.nilai : '',
-                    'Status': (p.rating > 0 || p.nilai !== null) ? 'Sudah Dinilai' : 'Belum Dinilai'
+                    'No': i + 1,
+                    'Nama': p.nama,
+                    'Sekolah': p.sekolah || '',
+                    'Cabang Lomba': p.cabangLomba || '',
+                    'Kode Akses': p.kodeAkses,
+                    'Alamat': p.alamat || '',
+                    'Waktu Scan': scan ? scan.time : '',
+                    'Tanggal Scan': scan ? scan.date : '',
+                    'Status': 'Berhasil Di-Scan'
                 };
             });
+
             const ws = XLSX.utils.json_to_sheet(data);
+            ws['!cols'] = [
+                { wch: 5 }, { wch: 25 }, { wch: 25 }, { wch: 18 }, { wch: 15 },
+                { wch: 30 }, { wch: 14 }, { wch: 25 }, { wch: 18 }
+            ];
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, 'Penilaian');
-            XLSX.writeFile(wb, `Penilaian_Peserta_${new Date().getTime()}.xlsx`);
+            XLSX.utils.book_append_sheet(wb, ws, 'Hasil Scan');
+            XLSX.writeFile(wb, `Hasil_Scan_Peserta_${new Date().getTime()}.xlsx`);
+            showToast(`📊 ${data.length} data berhasil diekspor`, 'success');
         }
     </script>
 </body>
